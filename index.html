@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AL Safa Fruits & Vegetables</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+margin:0;
+background:#f5fff5;
+}
+
+header{
+background:green;
+color:white;
+padding:15px;
+text-align:center;
+}
+
+.shop-image img{
+width:100%;
+height:300px;
+object-fit:cover;
+}
+
+.container{
+padding:20px;
+text-align:center;
+}
+
+table{
+margin:auto;
+border-collapse:collapse;
+width:80%;
+}
+
+table, th, td{
+border:1px solid #ddd;
+padding:10px;
+}
+
+input, textarea{
+padding:8px;
+margin:5px;
+width:250px;
+}
+
+button{
+background:green;
+color:white;
+padding:10px 20px;
+border:none;
+cursor:pointer;
+margin:10px;
+}
+
+#map{
+height:400px;
+width:100%;
+margin-top:20px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+<h1>AL Safa Fruits & Vegetables</h1>
+</header>
+
+<div class="shop-image">
+<img src="image/shop.jpg">
+</div>
+
+<h2 style="text-align:center;">Delivery Area (2 KM)</h2>
+<div id="map"></div>
+
+<div class="container">
+
+<h2>Place Your Order</h2>
+
+<input type="text" id="name" placeholder="Your Name"><br>
+<input type="text" id="phone" placeholder="Phone Number"><br>
+
+<textarea id="address" placeholder="Delivery Address"></textarea><br>
+
+<h3>Payment Method</h3>
+
+<input type="radio" name="payment" value="Cash on Delivery" checked> Cash on Delivery
+<input type="radio" name="payment" value="Online Payment"> Online Payment
+
+<br><br>
+
+<table id="productTable">
+<tr>
+<th>Product</th>
+<th>Quantity (KG)</th>
+</tr>
+</table>
+
+<button onclick="sendToWhatsApp()">Place Order</button>
+
+</div>
+
+<script>
+
+// Shop Location
+var shopLat = 25.2854;
+var shopLng = 51.5310;
+
+// Map
+var map = L.map('map').setView([shopLat, shopLng], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+attribution: '© OpenStreetMap'
+}).addTo(map);
+
+L.marker([shopLat, shopLng]).addTo(map)
+.bindPopup("AL Safa Fruits & Vegetables")
+.openPopup();
+
+L.circle([shopLat, shopLng], {
+color: 'green',
+fillColor: '#0f3',
+fillOpacity: 0.2,
+radius: 2000
+}).addTo(map);
+
+// User Location
+var userLat, userLng;
+
+navigator.geolocation.getCurrentPosition(function(position){
+
+userLat = position.coords.latitude;
+userLng = position.coords.longitude;
+
+L.marker([userLat, userLng]).addTo(map)
+.bindPopup("Your Location");
+
+});
+
+// Products (50+)
+var products = [
+"Tomato","Potato","Onion","Carrot","Apple","Banana","Mango","Orange",
+"Strawberry","Kiwi","Pineapple","Watermelon","Grapes","Papaya",
+"Pomegranate","Cabbage","Cauliflower","Spinach","Beans","Peas",
+"Cucumber","Capsicum","Brinjal","Beetroot","Radish","Garlic",
+"Ginger","Lemon","Avocado","Dragon Fruit","Guava","Chikoo",
+"Custard Apple","Sweet Corn","Broccoli","Zucchini","Pumpkin",
+"Bitter Gourd","Bottle Gourd","Ridge Gourd","Drumstick","Green Chili",
+"Mint","Coriander","Spring Onion","Red Cabbage","Sweet Potato",
+"Tapioca","Jackfruit","Blueberry","Blackberry","Raspberry",
+"Pear","Plum","Peach","Apricot","Lychee","Longan","Durian"
+];
+
+// Generate Table
+var table = document.getElementById("productTable");
+
+products.forEach(function(product){
+
+var row = table.insertRow();
+
+var cell1 = row.insertCell(0);
+var cell2 = row.insertCell(1);
+
+cell1.innerHTML = product;
+
+cell2.innerHTML =
+`<input type="number" step="0.1" id="${product.replace(/ /g,'').toLowerCase()}">`;
+
+});
+
+// Distance Function
+function getDistance(lat1, lon1, lat2, lon2){
+
+var R = 6371;
+var dLat = (lat2-lat1) * Math.PI / 180;
+var dLon = (lon2-lon1) * Math.PI / 180;
+
+var a =
+Math.sin(dLat/2) * Math.sin(dLat/2) +
+Math.cos(lat1 * Math.PI / 180) *
+Math.cos(lat2 * Math.PI / 180) *
+Math.sin(dLon/2) * Math.sin(dLon/2);
+
+var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+return R * c;
+
+}
+
+// Order Function
+function sendToWhatsApp(){
+
+var name = document.getElementById("name").value;
+var phone = document.getElementById("phone").value;
+var address = document.getElementById("address").value;
+
+var payment = document.querySelector('input[name="payment"]:checked').value;
+
+if(name=="" || phone=="" || address==""){
+alert("Please fill all details");
+return;
+}
+
+var distance = getDistance(userLat,userLng,shopLat,shopLng);
+
+if(distance > 2){
+alert("Delivery only within 2 KM");
+return;
+}
+
+var message = "AL Safa Fruits & Vegetables\n\n";
+
+message += "Name: " + name + "\n";
+message += "Phone: " + phone + "\n";
+message += "Address: " + address + "\n";
+message += "Payment: " + payment + "\n\n";
+
+message += "Order Details:\n";
+
+var hasOrder = false;
+
+products.forEach(function(product){
+
+var id = product.replace(/ /g,'').toLowerCase();
+var qty = document.getElementById(id).value;
+
+if(qty && qty > 0){
+message += product + " - " + qty + " KG\n";
+hasOrder = true;
+}
+
+});
+
+if(!hasOrder){
+alert("Please select at least one product");
+return;
+}
+
+if(payment === "Online Payment"){
+window.open("upi://pay?pa=yourupi@bank&pn=ALSafaFruits");
+}
+
+var url = "https://wa.me/97455700067?text=" + encodeURIComponent(message);
+
+window.open(url, "_blank");
+
+}
+
+</script>
+
+</body>
+</html>
